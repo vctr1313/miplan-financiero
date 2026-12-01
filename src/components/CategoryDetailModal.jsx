@@ -1,7 +1,7 @@
 import React, { useState, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useApp } from '../App'
-import { fmt, catBudget, getTxInCycle, getIncludedCycles, isPotAffectingTx, potTxDelta, getPctAtDate } from '../lib/finance'
+import { fmt, catBudget, getTxInCycle, getIncludedCycles, isPotAffectingTx, potTxDelta, getBudgetRowAtDate } from '../lib/finance'
 
 // 'normal' categories reset every cycle: the ledger is scoped to one
 // cycle at a time (navigable), running total starts at that cycle's
@@ -52,14 +52,16 @@ function buildPotLedger({ category, salary, cycles, transactions, pctHistory }) 
   const openingSetAt = category.opening_balance_set_at ? new Date(category.opening_balance_set_at) : null
 
   const allocRows = getIncludedCycles(category, cycles).map(cy => {
-    const pct = getPctAtDate(pctHistory, category.id, cy.end, category.user_pct)
+    const row = getBudgetRowAtDate(pctHistory, category.id, cy.end) || category
+    const fixed = row.budget_eur !== null && row.budget_eur !== undefined
+    const pct = Math.round((Number(row.user_pct) || 0) * 100) / 100
     return {
       id: `cycle-${cy.index}`, date: cy.start, synthetic: true,
-      label: `Asignación del ciclo (${pct}% de ${fmt(cy.salary || salary)})`,
-      // Same per-cycle salary as calcPotBalance -- the two must agree
+      label: fixed ? 'Asignación del ciclo (cantidad fija)' : `Asignación del ciclo (${pct}% de ${fmt(cy.salary || salary)})`,
+      // Same per-cycle amount as calcPotBalance -- the two must agree
       // or the ledger's final running total stops matching the pot's
       // headline figure.
-      delta: (cy.salary || salary) * pct / 100,
+      delta: catBudget(category, cy.salary || salary, pctHistory, cy.end),
     }
   })
 
@@ -111,7 +113,7 @@ export default function CategoryDetailModal({ category, onClose }) {
   const scrollToEnd = useCallback(el => { if (el) el.scrollTop = el.scrollHeight }, [])
 
   if (category.type === 'saving') {
-    const monthly = salary * category.user_pct / 100
+    const monthly = catBudget(category, salary)
     return (
       <div className="modal-overlay" onClick={e => e.target === e.currentTarget && onClose()}>
         <div className="modal" style={{ maxWidth: 420 }}>

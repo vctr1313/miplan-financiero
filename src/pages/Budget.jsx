@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useApp } from '../App'
-import { upsertCategory, deleteCategory, updateCategoryPct, supabase } from '../lib/supabase'
-import { fmt, catBudget, calcPotBalance, getCurrentCycle, calcCycleStats } from '../lib/finance'
+import { upsertCategory, deleteCategory, updateCategoryPct, updateCategoryBudgetEur, supabase } from '../lib/supabase'
+import { fmt, catBudget, calcPotBalance, getCurrentCycle, calcCycleStats, effectivePct, isEurBudget } from '../lib/finance'
 import CategoryDetailModal from '../components/CategoryDetailModal'
 import AdjustPotBalanceModal from '../components/AdjustPotBalanceModal'
 import ColorSwatches from '../components/ColorSwatches'
@@ -50,13 +50,13 @@ export default function Budget() {
   // dropped expenses dated on the last day of a cycle.)
   const { spendByCat } = calcCycleStats({ transactions, cycle, categories, salary, fixedExpenses: [] })
 
-  const totalPct = categories.reduce((s, c) => s + parseFloat(c.user_pct || 0), 0)
+  const totalPct = categories.reduce((s, c) => s + effectivePct(c, salary), 0)
   const roundedTotal = Math.round(totalPct * 100) / 100
 
   const nonSaving = categories.filter(c => c.type !== 'saving')
   const donutItems = nonSaving.map(c => ({
     id: c.id, label: c.name, icon: c.icon, color: c.color,
-    value: salary * c.user_pct / 100, item: c,
+    value: catBudget(c, salary), item: c,
   }))
 
   const handlePctChange = async (catId, value) => {
@@ -72,17 +72,22 @@ export default function Budget() {
   }
 
   const handleEurConfirm = async (catId, value) => {
-    if (!salary) return
+    // Nothing typed (just focus and blur): don't log a budget change.
+    if (eurDrafts[catId] === undefined) return
     // 8 decimal places of % (matching the category_pct_history/
     // categories.user_pct column precision) so converting back to €
     // reproduces the exact amount typed, to the cent, instead of
     // forcing a few cents of drift -- 2 decimals of % alone isn't
     // enough precision for that round trip (e.g. 95€ on 1800€ salary
     // is 5.2777...%, which rounded to 5.28% becomes 95.04€ back).
-    const rawPct = (parseFloat(value) || 0) / salary * 100
+    // A budget typed in € is saved as that fixed amount (budget_eur), so
+    // every cycle gets exactly these euros whatever the nómina was; the
+    // % alongside is just its share of today's salary, for display.
+    const eur = Math.max(0, parseFloat(value) || 0)
+    const rawPct = salary > 0 ? eur / salary * 100 : 0
     const pct = Math.round(rawPct * 1e8) / 1e8
     const clamped = Math.min(50, Math.max(0, pct))
-    await updateCategoryPct(catId, clamped)
+    await updateCategoryBudgetEur(catId, eur, clamped)
     await refresh()
     // Clear the draft now that the server has the new value -- the
     // input falls back to deriving its displayed value from the
@@ -205,7 +210,7 @@ export default function Budget() {
           // "5.27777778" in the % box, so round it for display only;
           // the full-precision value is untouched unless this field
           // itself is edited directly.
-          const displayPct = Math.round((parseFloat(c.user_pct) || 0) * 100) / 100
+          const displayPct = Math.round(effectivePct(c, salary) * 100) / 100
           return (
           <div key={c.id} className="flex items-center gap-2" style={{ marginBottom: 9, flexWrap: 'wrap' }}>
             <div style={{ minWidth: 140, fontSize: 12.5, display: 'flex', alignItems: 'center', gap: 5 }}>
@@ -227,9 +232,8 @@ export default function Budget() {
               value={
                 eurDrafts[c.id] !== undefined
                   ? eurDrafts[c.id]
-                  : (salary > 0 ? Math.round(salary * c.user_pct / 100 * 100) / 100 : '')
+                  : (isEurBudget(c) || salary > 0 ? Math.round(catBudget(c, salary) * 100) / 100 : '')
               }
-              disabled={!salary}
               onChange={e => handleEurDraftChange(c.id, e.target.value)}
               onBlur={e => handleEurConfirm(c.id, e.target.value)}
               onKeyDown={e => { if (e.key === 'Enter') e.target.blur() }}
@@ -294,7 +298,10 @@ function CategoryModal({ category, onClose, salary }) {
   const [name, setName] = useState(category?.name || '')
   const [type, setType] = useState(category?.type || 'normal')
   const [color, setColor] = useState(() => category?.color || nextCategoryColor(categories.map(c => c.color)))
-  const [pct, setPct] = useState(category?.user_pct ?? 5)
+  const [pct, setPct] = useState(() => (category ? Math.round(effectivePct(category, salary) * 1e8) / 1e8 : 5))
+  // Euros typed here make it a fixed € budget, a % makes it a share of
+  // the nómina -- same rule as the inline fields on the page.
+  const [eurAmount, setEurAmount] = useState(() => (category && isEurBudget(category) ? Number(category.budget_eur) : null))
   // Which of the two running totals in Mi Casa a saving category
   // feeds. Only meaningful for type='saving'.
   const [savingBucket, setSavingBucket] = useState(category?.saving_bucket || 'house')
@@ -307,10 +314,11 @@ function CategoryModal({ category, onClose, salary }) {
   const [eurDraft, setEurDraft] = useState(undefined)
   const eurValue = eurDraft !== undefined
     ? eurDraft
-    : (salary > 0 ? Math.round(salary * pct / 100 * 100) / 100 : '')
+    : (eurAmount !== null ? eurAmount : (salary > 0 ? Math.round(salary * pct / 100 * 100) / 100 : ''))
 
   const handleEurChange = (value) => {
     setEurDraft(value)
+    setEurAmount(Math.max(0, parseFloat(value) || 0))
     if (!salary) return
     // 8 decimals of % so this € figure round-trips exactly -- see the
     // matching comment on Budget()'s handleEurConfirm.
@@ -334,6 +342,7 @@ function CategoryModal({ category, onClose, salary }) {
         household_id: profile.household_id,
         name: name.trim(), icon, type, color,
         def_pct: parseFloat(pct), user_pct: parseFloat(pct),
+        budget_eur: eurAmount !== null ? Math.round(eurAmount * 100) / 100 : null,
         saving_bucket: type === 'saving' ? savingBucket : null,
         sort_order: category?.sort_order ?? 99
       })
@@ -383,7 +392,7 @@ function CategoryModal({ category, onClose, salary }) {
         <div className="form-group">
           <label>% del sueldo</label>
           <div className="flex items-center gap-2">
-            <input className="form-control" type="number" min="0" max="50" step="0.01" value={displayPct} onChange={e => { setPct(e.target.value); setEurDraft(undefined) }} style={{ maxWidth: 100 }} />
+            <input className="form-control" type="number" min="0" max="50" step="0.01" value={displayPct} onChange={e => { setPct(e.target.value); setEurDraft(undefined); setEurAmount(null) }} style={{ maxWidth: 100 }} />
             <span className="text-xs text-muted">%</span>
             <input
               className="form-control" type="number" min="0" step="0.01"
@@ -481,7 +490,7 @@ function RebalanceModal({ categories, salary, totalPct, onClose }) {
 
   const factor = totalPct > 0 ? 100 / totalPct : 0
   const rows = categories.map(c => {
-    const from = parseFloat(c.user_pct) || 0
+    const from = effectivePct(c, salary)
     // 8 decimals, matching the column precision used everywhere else.
     const to = Math.round(from * factor * 1e8) / 1e8
     return { cat: c, from, to, clamped: to > 50 }
@@ -497,7 +506,9 @@ function RebalanceModal({ categories, salary, totalPct, onClose }) {
     try {
       for (const r of rows) {
         if (Math.abs(r.to - r.from) < 1e-8) continue
-        await updateCategoryPct(r.cat.id, r.to)
+        // A € budget stays in €: scaled to the euros of its new share.
+        if (isEurBudget(r.cat)) await updateCategoryBudgetEur(r.cat.id, salary * r.to / 100, r.to)
+        else await updateCategoryPct(r.cat.id, r.to)
       }
       await refresh()
       onClose()

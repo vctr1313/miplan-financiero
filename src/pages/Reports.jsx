@@ -307,8 +307,8 @@ function SavingsTab({ periodData, periods, categories, salary, unit }) {
   const monthlyData = periodData
   const labels = periods.map(x => x.short)
   const savedLine = monthlyData.map(d => Math.max(0, d.balance))
-  const plannedPct = categories.filter(c => c.type === 'saving').reduce((s, c) => s + c.user_pct, 0)
-  const plannedLine = Array(periods.length).fill(salary * plannedPct / 100)
+  const plannedSaving = categories.filter(c => c.type === 'saving').reduce((s, c) => s + catBudget(c, salary), 0)
+  const plannedLine = Array(periods.length).fill(plannedSaving)
   const savRates = monthlyData.map(d => calcSavingsRate(d.income, d.expenses))
 
   const savChart = {

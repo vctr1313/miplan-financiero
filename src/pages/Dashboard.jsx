@@ -77,7 +77,7 @@ export default function Dashboard() {
     { label: 'Fijos por pagar', color: '#32ade6', left: fixedAll - fixedPaid, total: fixedAll },
   ].filter(r => r.total > 0)
 
-  const mySavingPerCycle = salary * categories.filter(c => c.type === 'saving').reduce((s, c) => s + c.user_pct, 0) / 100
+  const mySavingPerCycle = categories.filter(c => c.type === 'saving').reduce((s, c) => s + catBudget(c, salary), 0)
   // Mirror House.jsx's calculation exactly (via the shared
   // getPartnerContribution helper): when pair_mode is active, the
   // partner's monthly contribution must be included too, or this view
