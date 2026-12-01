@@ -73,11 +73,37 @@ export const getFirstSalaryDate = (transactions) => {
 // that predate the history table (nothing earlier was ever recorded,
 // so this is the best reconstruction possible -- see the backfill in
 // supabase_patch_budget_history_and_balances.sql).
-export const getPctAtDate = (pctHistory, categoryId, atDate, fallbackPct) => {
-  const rows = pctHistory.filter(h => h.category_id === categoryId && !isAfter(parseISO(h.effective_from), atDate))
-  if (!rows.length) return fallbackPct
-  return rows.reduce((latest, h) => isAfter(parseISO(h.effective_from), parseISO(latest.effective_from)) ? h : latest).user_pct
+export const getBudgetRowAtDate = (pctHistory, categoryId, atDate) => {
+  const rows = (pctHistory || []).filter(h => h.category_id === categoryId && !isAfter(parseISO(h.effective_from), atDate))
+  if (!rows.length) return null
+  return rows.reduce((latest, h) => isAfter(parseISO(h.effective_from), parseISO(latest.effective_from)) ? h : latest)
 }
+export const getPctAtDate = (pctHistory, categoryId, atDate, fallbackPct) => {
+  const row = getBudgetRowAtDate(pctHistory, categoryId, atDate)
+  return row ? row.user_pct : fallbackPct
+}
+
+// ── BUDGET AMOUNT ─────────────────────────────────────────────
+// A category's monthly budget is either a fixed amount in € (budget_eur,
+// what you get when you type euros in Presupuesto) or a % of the
+// nómina (user_pct, when you set the %). A € budget is exactly that
+// many euros every cycle, whatever the nómina was: storing it only as
+// a % of the salary in Ajustes and applying that % to each real nómina
+// turned "100 €/mes" into 99,79 € whenever the two differed by a few
+// euros (supabase_patch_budget_eur.sql). user_pct is still kept in step
+// for the views that read percentages.
+const eurOf = (x) => (x === null || x === undefined || x === '' ? null : Number(x))
+const budgetFrom = (src, salary) => {
+  const eur = eurOf(src.budget_eur)
+  return eur !== null ? eur : salary * ((Number(src.user_pct) || 0) / 100)
+}
+// What % of the salary a category takes, for display and totals.
+export const effectivePct = (category, salary) => {
+  const eur = eurOf(category.budget_eur)
+  if (eur !== null) return salary > 0 ? eur / salary * 100 : 0
+  return Number(category.user_pct) || 0
+}
+export const isEurBudget = (category) => eurOf(category.budget_eur) !== null
 
 // ── POT BALANCE ───────────────────────────────────────────────
 // Pots start accumulating from the first salary tx (or from
@@ -121,7 +147,6 @@ export const calcPotBalance = ({ category, salary, cycles, transactions, pctHist
   let balance = category.opening_balance || 0
 
   getIncludedCycles(category, cycles, asOfDate).forEach(cy => {
-    const pct = getPctAtDate(pctHistory, category.id, cy.end, category.user_pct)
     // Each cycle contributes a share of the salary THAT cycle actually
     // received (cy.salary is the amount of the nómina that opened it),
     // not today's configured salary. Using the live figure meant a
@@ -129,7 +154,8 @@ export const calcPotBalance = ({ category, salary, cycles, transactions, pctHist
     // same retroactive-rewrite class of bug as using today's % for
     // closed cycles. Falls back to the passed-in salary for a cycle
     // with no recorded amount.
-    balance += (cy.salary || salary) * pct / 100
+    // (A fixed € budget contributes exactly its euros instead.)
+    balance += catBudget(category, cy.salary || salary, pctHistory, cy.end)
   })
 
   // Build a lookup so linked reimbursements (transfers) can be matched
@@ -170,10 +196,8 @@ export const calcPotBalance = ({ category, salary, cycles, transactions, pctHist
 // -- for judging a past cycle/month against the budget it actually
 // had, not today's.
 export const catBudget = (category, salary, pctHistory = null, atDate = null) => {
-  const pct = (pctHistory && atDate)
-    ? getPctAtDate(pctHistory, category.id, atDate, category.user_pct)
-    : category.user_pct
-  return salary * (pct / 100)
+  const row = (pctHistory && atDate) ? getBudgetRowAtDate(pctHistory, category.id, atDate) : null
+  return budgetFrom(row || category, salary)
 }
 
 export const fixedTotal = (fixedExpenses) =>
@@ -191,10 +215,9 @@ export const calcCycleStats = ({ transactions, cycle, categories, salary, fixedE
   const reimbursements = txs.filter(t => t.type === 'transfer').reduce((s, t) => s + t.amount, 0)
   const balance = income + reimbursements - expenses
 
-  const savingPct = categories
+  const savingAmt = categories
     .filter(c => c.type === 'saving')
-    .reduce((s, c) => s + c.user_pct, 0)
-  const savingAmt = salary * savingPct / 100
+    .reduce((s, c) => s + catBudget(c, salary), 0)
 
   const fxTotal = fixedTotal(fixedExpenses)
   const cycleIncome = cycle ? cycle.salary : salary
@@ -310,7 +333,7 @@ export const getPendingFixedExpenses = ({ fixedExpenses, cycle }) => {
 export const buildAIContext = ({ profile, categories, transactions, fixedExpenses, houseGoal, cycles, partnerSummary }) => {
   const cycle = getCurrentCycle(cycles)
   const stats = calcCycleStats({ transactions, cycle, categories, salary: profile.salary || 0, fixedExpenses })
-  const mySavingPerCycle = (profile.salary || 0) * categories.filter(c => c.type === 'saving').reduce((s, c) => s + c.user_pct, 0) / 100
+  const mySavingPerCycle = categories.filter(c => c.type === 'saving').reduce((s, c) => s + catBudget(c, profile.salary || 0), 0)
   // Same pair-mode fix as Dashboard.jsx: without including the
   // partner's contribution, the AI advisor would tell the user their
   // time-to-goal is much longer than it actually is whenever pair

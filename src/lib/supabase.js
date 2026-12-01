@@ -118,7 +118,7 @@ export const upsertCategory = async (cat) => {
   // saves through this function rather than updateCategoryPct below)
   // -- see getPctAtDate in lib/finance.js for why every change needs
   // its own timestamped row instead of overwriting a single value.
-  await addCategoryPctHistory(data.household_id, data.id, data.user_pct)
+  await addCategoryPctHistory(data.household_id, data.id, data.user_pct, data.budget_eur ?? null)
   markDirty('categories', 'pctHistory')
   return data
 }
@@ -129,15 +129,32 @@ export const deleteCategory = async (id) => {
   markDirty('categories', 'pctHistory', 'transactions', 'fixedExpenses')
 }
 
+// Setting a % turns the category into a %-of-nómina budget (it follows
+// whatever each nómina brings)...
 export const updateCategoryPct = async (id, userPct) => {
   const { data, error } = await supabase
     .from('categories')
-    .update({ user_pct: userPct })
+    .update({ user_pct: userPct, budget_eur: null })
     .eq('id', id)
     .select('household_id')
     .single()
   if (error) throw error
-  await addCategoryPctHistory(data.household_id, id, userPct)
+  await addCategoryPctHistory(data.household_id, id, userPct, null)
+  markDirty('categories', 'pctHistory')
+}
+
+// ...setting euros makes it a fixed amount every cycle. user_pct is kept
+// as that amount's share of today's salary, for the views that show %.
+export const updateCategoryBudgetEur = async (id, eur, userPct) => {
+  const amount = Math.round((Number(eur) || 0) * 100) / 100
+  const { data, error } = await supabase
+    .from('categories')
+    .update({ user_pct: userPct, budget_eur: amount })
+    .eq('id', id)
+    .select('household_id')
+    .single()
+  if (error) throw error
+  await addCategoryPctHistory(data.household_id, id, userPct, amount)
   markDirty('categories', 'pctHistory')
 }
 
@@ -146,10 +163,10 @@ export const updateCategoryPct = async (id, userPct) => {
 // judged against what a category's budget actually was at the time
 // instead of whatever it's been changed to since (see getPctAtDate /
 // calcPotBalance / catBudget in lib/finance.js).
-const addCategoryPctHistory = async (householdId, categoryId, userPct) => {
+const addCategoryPctHistory = async (householdId, categoryId, userPct, budgetEur = null) => {
   const { error } = await supabase
     .from('category_pct_history')
-    .insert({ household_id: householdId, category_id: categoryId, user_pct: userPct })
+    .insert({ household_id: householdId, category_id: categoryId, user_pct: userPct, budget_eur: budgetEur })
   if (error) throw error
 }
 

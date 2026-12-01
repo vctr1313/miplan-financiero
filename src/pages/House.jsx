@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react'
 import { useApp } from '../App'
 import { updateHouseGoal } from '../lib/supabase'
-import { fmt, fmtShort, calcHouseProgress, simulateMortgage, getPartnerContribution } from '../lib/finance'
+import { fmt, fmtShort, calcHouseProgress, simulateMortgage, getPartnerContribution, catBudget } from '../lib/finance'
 import AnimatedNumber from '../components/AnimatedNumber'
 import { Chart as ChartJS, LineElement, PointElement, LinearScale, CategoryScale, Tooltip, Legend, Filler } from 'chart.js'
 import { Line } from 'react-chartjs-2'
@@ -43,7 +43,7 @@ export default function House() {
     }
   }, [houseGoal])
 
-  const mySavingPerCycle = salary * categories.filter(c => c.type === 'saving').reduce((s, c) => s + c.user_pct, 0) / 100
+  const mySavingPerCycle = categories.filter(c => c.type === 'saving').reduce((s, c) => s + catBudget(c, salary), 0)
   // When a partner is linked, real numbers from their account (via
   // getPartnerSummary) drive the calculation instead of the manually
   // typed pSalary/pPct/pSaved -- see getPartnerContribution in

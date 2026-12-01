@@ -167,10 +167,20 @@ export default function Transactions() {
               <option value={profile?.id}>Solo yo</option>
             </select>
           )}
-          <input className="form-control" type="date" title="Desde" style={{ maxWidth: 145 }}
-            value={dateFrom} onChange={e => { setDateFrom(e.target.value); resetPage() }} />
-          <input className="form-control" type="date" title="Hasta" style={{ maxWidth: 145 }}
-            value={dateTo} onChange={e => { setDateTo(e.target.value); resetPage() }} />
+          {/* An empty date field shows nothing on iPhone (no placeholder
+              for type=date), so each carries its own visible label: a
+              placeholder-style "Desde la fecha" while empty, a small
+              caption over the date once one is picked. */}
+          <label className={`date-filter ${dateFrom ? 'filled' : ''}`}>
+            <span className="date-filter-label">{dateFrom ? 'Desde' : 'Desde la fecha'}</span>
+            <input className="form-control" type="date" aria-label="Mostrar movimientos desde la fecha"
+              value={dateFrom} onChange={e => { setDateFrom(e.target.value); resetPage() }} />
+          </label>
+          <label className={`date-filter ${dateTo ? 'filled' : ''}`}>
+            <span className="date-filter-label">{dateTo ? 'Hasta' : 'Hasta la fecha'}</span>
+            <input className="form-control" type="date" aria-label="Mostrar movimientos hasta la fecha"
+              value={dateTo} onChange={e => { setDateTo(e.target.value); resetPage() }} />
+          </label>
           {hasFilters && (
             <button className="btn btn-ghost btn-sm" onClick={clearFilters}>
               <i className="fa fa-xmark" /> Limpiar

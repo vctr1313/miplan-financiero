@@ -1,7 +1,7 @@
 import React, { useState } from 'react'
 import { useApp } from '../App'
 import { addTransaction } from '../lib/supabase'
-import { fmt, calcPotBalance, toLocalISODate } from '../lib/finance'
+import { fmt, calcPotBalance, toLocalISODate, catBudget } from '../lib/finance'
 import AnimatedNumber from '../components/AnimatedNumber'
 import CategoryDetailModal from '../components/CategoryDetailModal'
 
@@ -172,7 +172,7 @@ export default function Savings() {
           const isPot = c.type === 'pot'
           const bal = isPot ? calcPotBalance({ category: c, salary, cycles, transactions, pctHistory }) : null
           const isNegative = isPot && bal < 0
-          const monthly = salary * c.user_pct / 100
+          const monthly = catBudget(c, salary)
           const bucket = c.saving_bucket || (c.name.toLowerCase().includes('casa') ? 'house' : 'invest')
           // How full the pot looks: three cycles' worth of its allocation
           // fills it to the brim; an empty or negative pot is dry.
