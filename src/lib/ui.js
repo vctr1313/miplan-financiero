@@ -210,6 +210,33 @@ export const applySkin = (id) => {
   setPref('fp_skin', 'clay', id !== 'clay')
 }
 
+// ── HOME VIEW ─────────────────────────────────────────────────
+// Which Resumen to show: the classic one, or "Vista personalizada 1"
+// (src/pages/VistaPersonalizada1.jsx: one big figure, Liquid Glass,
+// capsule tab bar). Presentation only -- both read the same data.
+// data-view on <html> lets CSS and the layout follow it; components
+// that switch on it subscribe with useView().
+export const VIEWS = [
+  { id: 'classic', label: 'Clásica' },
+  { id: 'custom1', label: 'Vista personalizada 1' },
+]
+export const getView = () => (pref('fp_view', 'classic') === 'custom1' ? 'custom1' : 'classic')
+export const applyView = (id) => {
+  if (id === 'custom1') document.documentElement.setAttribute('data-view', 'custom1')
+  else document.documentElement.removeAttribute('data-view')
+  setPref('fp_view', 'custom1', id !== 'custom1')
+  window.dispatchEvent(new Event('fp-view'))
+}
+export const useView = () => {
+  const [view, setView] = useState(getView)
+  useEffect(() => {
+    const on = () => setView(getView())
+    window.addEventListener('fp-view', on)
+    return () => window.removeEventListener('fp-view', on)
+  }, [])
+  return view
+}
+
 export const getOled = () => pref('fp_oled', '') === '1'
 export const applyOled = (on) => {
   if (on) document.documentElement.setAttribute('data-oled', '')

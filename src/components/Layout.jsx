@@ -4,13 +4,14 @@ import { Outlet, useNavigate, useLocation, useSearchParams } from 'react-router-
 import { useApp } from '../App'
 import { signOut } from '../lib/supabase'
 import { fmt } from '../lib/finance'
-import { isDarkActive, applyTheme, useSystemThemeSync, haptic } from '../lib/ui'
+import { isDarkActive, applyTheme, useSystemThemeSync, haptic, useView } from '../lib/ui'
 import BalanceReviewModal from './BalanceReviewModal'
 import AddTransactionModal from './AddTransactionModal'
 import ImportStatementModal from './ImportStatementModal'
 import EditTransactionModal from './EditTransactionModal'
 import Spotlight from './Spotlight'
 import QuickActions from './QuickActions'
+import CapsuleNav from './CapsuleNav'
 import Onboarding, { isOnboarded } from './Onboarding'
 import '../styles/global.css'
 
@@ -40,6 +41,7 @@ export default function Layout() {
   const [searchOpen, setSearchOpen] = useState(false)
   const navigate = useNavigate()
   const { pathname } = useLocation()
+  const view = useView()
   const [sidebarOpen, setSidebarOpen] = useState(false)
   // The theme is already on <html> before React mounts (inline script
   // in index.html), so this just reads it rather than deciding it.
@@ -315,8 +317,11 @@ export default function Layout() {
         <Outlet />
       </main>
 
-      {/* Floating glass tab bar (mobile only). The highlight pill slides
-          to the active tab; off-bar pages (Mi Casa, Ajustes…) hide it. */}
+      {view === 'custom1'
+        ? <CapsuleNav pathname={pathname} onGo={go} />
+        : (
+      // Floating glass tab bar (mobile only). The highlight pill slides
+      // to the active tab; off-bar pages (Mi Casa, Ajustes…) hide it.
       <nav className="bottom-nav" style={{ '--i': BOTTOM_NAV.indexOf(pathname), '--n': BOTTOM_NAV.length }} aria-label="Secciones">
         <span className={`tab-pill ${BOTTOM_NAV.includes(pathname) ? '' : 'off'}`} aria-hidden="true" />
         {BOTTOM_NAV.map(path => {
@@ -335,6 +340,7 @@ export default function Layout() {
           )
         })}
       </nav>
+        )}
       <QuickActions actions={quickActions} onPick={a => runAction(a.id)} />
 
       {searchOpen && (

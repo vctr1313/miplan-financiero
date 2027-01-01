@@ -8,7 +8,7 @@ import { DashboardSkeleton } from './components/Skeleton'
 
 // Pages
 import Login from './pages/Login'
-import Dashboard from './pages/Dashboard'
+import Home from './pages/Home'
 import Transactions from './pages/Transactions'
 import Budget from './pages/Budget'
 import Savings from './pages/Savings'
@@ -217,7 +217,7 @@ export default function App() {
         <Routes>
           <Route path="/login" element={<Login />} />
           <Route path="/" element={<Protected><Layout /></Protected>}>
-            <Route index element={<Dashboard />} />
+            <Route index element={<Home />} />
             <Route path="transactions" element={<Transactions />} />
             <Route path="budget" element={<Budget />} />
             <Route path="savings" element={<Savings />} />
