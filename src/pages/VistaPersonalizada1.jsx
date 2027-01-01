@@ -2,6 +2,8 @@ import React, { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useApp } from '../App'
 import CountUp from '../components/CountUp'
+import AnimatedNumber from '../components/AnimatedNumber'
+import DecodeText from '../components/DecodeText'
 import HouseSummit from '../components/HouseSummit'
 import { fmt, getCurrentCycle, calcCycleStats, calcHouseProgress, catBudget, getPartnerContribution } from '../lib/finance'
 import { categoryRows, toneFor } from '../lib/vp1'
@@ -114,9 +116,11 @@ export default function VistaPersonalizada1() {
 
       <section className="vp1-card vp1-hero" aria-labelledby="vp1-hero-label">
         <p className="vp1-label" id="vp1-hero-label">
-          {cycle ? `Te queda para gastar este mes · desde el ${shortDate(cycle.start)}` : 'Aún no hay nómina este mes'}
+          {/* 3 · The cycle's date decodes into the new one when a nómina starts a new cycle. */}
+          {cycle ? <>Te queda para gastar este mes · desde el <DecodeText text={shortDate(cycle.start)} /></> : 'Aún no hay nómina este mes'}
         </p>
-        <p className={`vp1-hero-num ${remaining < 0 ? 'neg' : ''}`}><CountUp value={remaining} /></p>
+        {/* 2 · Odometer: only the digits that change roll (600 ms, vp1.css). */}
+        <p className={`vp1-hero-num ${remaining < 0 ? 'neg' : ''}`}><AnimatedNumber value={remaining} format={fmt} /></p>
         <GrowBar pct={usedPct} />
         <dl className="vp1-secondary">
           <div><dt className="vp1-label">Gastado</dt><dd className="vp1-val"><CountUp value={stats.netExpenses} /></dd></div>
@@ -153,7 +157,7 @@ export default function VistaPersonalizada1() {
                   <span className="vp1-label">{r.c.icon} {r.c.name}</span>
                   <span className="vp1-label">{used} %</span>
                 </span>
-                <CountUp className="vp1-val" value={r.left} />
+                <span className="vp1-val"><AnimatedNumber value={r.left} format={fmt} /></span>
                 <GrowBar pct={r.pct} tone={toneFor(r.pct)} />
                 {isOpen && (
                   <span className="vp1-pot-detail">
@@ -161,9 +165,9 @@ export default function VistaPersonalizada1() {
                       <span className={`vp1-tank-fill ${toneFor(r.pct)}`} style={{ height: `${Math.min(100, Math.max(0, r.pct))}%` }} />
                     </span>
                     <span className="vp1-pot-figures">
-                      <span><span className="vp1-label">Gastado</span><CountUp className="vp1-val" value={r.spent} /></span>
-                      <span><span className="vp1-label">Límite</span><CountUp className="vp1-val" value={r.limit} /></span>
-                      <span><span className="vp1-label">Restante</span><CountUp className="vp1-val" value={r.left} /></span>
+                      <span><span className="vp1-label">Gastado</span><span className="vp1-val"><AnimatedNumber value={r.spent} format={fmt} /></span></span>
+                      <span><span className="vp1-label">Límite</span><span className="vp1-val"><AnimatedNumber value={r.limit} format={fmt} /></span></span>
+                      <span><span className="vp1-label">Restante</span><span className="vp1-val"><AnimatedNumber value={r.left} format={fmt} /></span></span>
                     </span>
                   </span>
                 )}

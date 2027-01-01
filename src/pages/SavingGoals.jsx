@@ -7,12 +7,20 @@ import EmptyState from '../components/EmptyState'
 import ColorSwatches from '../components/ColorSwatches'
 import { confirmDialog, alertDialog } from '../lib/dialog'
 import IconPicker from '../components/IconPicker'
+import CheckDraw from '../components/CheckDraw'
+import { useView } from '../lib/ui'
+import { collapseRemove } from '../lib/transitions'
+import useCarouselDepth from '../lib/useCarouselDepth'
 
 
 export default function SavingGoals() {
   const { savingGoals, refresh } = useApp()
   const [showModal, setShowModal] = useState(false)
   const [editingGoal, setEditingGoal] = useState(null)
+  // 9 · On a phone with Vista personalizada 1 the goals become a
+  // carousel with depth (vp1.css → CAROUSEL DEPTH).
+  const custom = useView() === 'custom1'
+  const carouselRef = useCarouselDepth(custom && savingGoals.length > 1)
 
   const handleDelete = async (id) => {
     const goal = savingGoals.find(g => g.id === id)
@@ -22,8 +30,11 @@ export default function SavingGoals() {
       message: 'Se perderá el progreso registrado en ella.',
     })
     if (!ok) return
-    await deleteSavingGoal(id)
-    refresh()
+    // 10 · The card collapses out while it's deleted; the rest close the gap.
+    await collapseRemove([document.querySelector(`[data-goal-id="${id}"]`)], async () => {
+      await deleteSavingGoal(id)
+      await refresh()
+    })
   }
 
   return (
@@ -47,7 +58,7 @@ export default function SavingGoals() {
           />
         </div>
       ) : (
-        <div className="grid-2">
+        <div ref={carouselRef} className={`grid-2 ${custom && savingGoals.length > 1 ? 'vx-carousel' : ''}`}>
           {savingGoals.map(g => (
             <GoalCard key={g.id} goal={g} onEdit={() => { setEditingGoal(g); setShowModal(true) }} onDelete={() => handleDelete(g.id)} />
           ))}
@@ -62,6 +73,7 @@ export default function SavingGoals() {
 }
 
 function GoalCard({ goal, onEdit, onDelete }) {
+  const custom = useView() === 'custom1'
   const pct = goal.target > 0 ? Math.min(100, goal.saved / goal.target * 100) : 0
   const remaining = goal.target - goal.saved
   let daysLeft = null
@@ -71,8 +83,11 @@ function GoalCard({ goal, onEdit, onDelete }) {
 
   const done = pct >= 100
   return (
-    <div className={`card goal-card ${done ? 'done' : ''}`} style={{ '--c': goal.color }}>
-      {done && <span className="goal-done-badge"><i className="fa fa-check" /> Conseguida</span>}
+    <div className={`card goal-card ${done ? 'done' : ''}`} style={{ '--c': goal.color }} data-goal-id={goal.id}>
+      {/* 8 · With Vista personalizada 1 the tick draws itself. */}
+      {done && <span className="goal-done-badge">{custom ? <CheckDraw size={11} /> : <i className="fa fa-check" />} Conseguida</span>}
+      {/* 9 · Blur veil for the carousel's side cards (only its opacity moves). */}
+      <span className="vx-veil" aria-hidden="true" />
       <div className="flex items-center justify-between mb-2">
         <div className="flex items-center gap-2">
           <span className="goal-icon">{goal.icon}</span>

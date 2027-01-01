@@ -2,6 +2,7 @@ import { useApp } from '../App'
 import { deleteTransaction, deleteSplitGroup, deleteSharedExpense } from './supabase'
 import { confirmDialog, alertDialog, toast } from './dialog'
 import { haptic } from './ui'
+import { collapseRemove } from './transitions'
 
 const UNDO_MS = 5000
 
@@ -54,7 +55,13 @@ export default function useDeleteMovement() {
     const ids = sharedRow
       ? [id, sharedRow.share_tx_id].filter(Boolean)
       : (isGroup ? group.map(t => t.id) : [id])
-    const restores = ids.map(removeTransactionLocally)
+    // 10 · With Vista personalizada 1 the rows collapse out (300 ms)
+    // instead of vanishing; the removal itself is the same.
+    let restores = []
+    collapseRemove(
+      ids.map(i => document.querySelector(`[data-tx-id="${i}"]`)),
+      () => { restores = ids.map(removeTransactionLocally) }
+    )
     const restore = () => restores.forEach(r => r())
     haptic('warning')
 

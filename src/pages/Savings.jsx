@@ -4,6 +4,11 @@ import { addTransaction } from '../lib/supabase'
 import { fmt, calcPotBalance, toLocalISODate, catBudget } from '../lib/finance'
 import AnimatedNumber from '../components/AnimatedNumber'
 import CategoryDetailModal from '../components/CategoryDetailModal'
+import { useView } from '../lib/ui'
+import useDragReorder, { loadOrder, saveOrder, applyOrder } from '../lib/useDragReorder'
+
+// Order of the pots on this device (Vista personalizada 1 only).
+const POT_ORDER_KEY = 'fp_pot_order'
 
 function MovePotModal({ pots, salary, cycles, transactions, pctHistory, refresh, onClose }) {
   const [fromId, setFromId] = useState('')
@@ -100,6 +105,11 @@ const WAVE = 'M0 10 Q50 0 100 10 T200 10 T300 10 T400 10 V20 H0 Z'
 
 export default function Savings() {
   const { profile, categories, transactions, cycles, pctHistory, refresh } = useApp()
+  // 4 · Drag lift: with Vista personalizada 1 the pots can be reordered
+  // by holding one and dragging it; the order is kept on this device.
+  const custom = useView() === 'custom1'
+  const [potOrder, setPotOrder] = useState(() => loadOrder(POT_ORDER_KEY))
+  const drag = useDragReorder({ enabled: custom, onReorder: (ids) => { setPotOrder(ids); saveOrder(POT_ORDER_KEY, ids) } })
   const salary = profile?.salary || 0
   const [potId, setPotId] = useState('')
   const [amount, setAmount] = useState('')
@@ -167,8 +177,8 @@ export default function Savings() {
         </div>
       </div>
 
-      <div className="pot-grid mb-4">
-        {[...pots, ...savingCats].map(c => {
+      <div className="pot-grid mb-4" ref={drag.containerRef}>
+        {(custom ? applyOrder([...pots, ...savingCats], potOrder) : [...pots, ...savingCats]).map(c => {
           const isPot = c.type === 'pot'
           const bal = isPot ? calcPotBalance({ category: c, salary, cycles, transactions, pctHistory }) : null
           const isNegative = isPot && bal < 0
@@ -184,6 +194,7 @@ export default function Savings() {
               className={`pot-card ${isNegative ? 'negative' : ''}`}
               style={{ '--c': isNegative ? '#ff3b30' : (c.color || '#007aff') }}
               onClick={() => setDetailCat(c)}
+              {...drag.itemProps(c.id)}
             >
               {isPot && (
                 <div className="pot-liquid" style={{ '--level': level }} aria-hidden="true">
@@ -210,6 +221,10 @@ export default function Savings() {
           )
         })}
       </div>
+
+      {custom && pots.length + savingCats.length > 1 && (
+        <p className="vx-hint"><i className="fa fa-hand-pointer" /> Mantén pulsado un bote y arrástralo para cambiar el orden.</p>
+      )}
 
       <div className="card">
         <div className="section-header"><h3>Retirar de un bote</h3></div>
