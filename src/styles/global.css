@@ -1916,3 +1916,14 @@ html[data-oled][data-theme="dark"] .alert-box { background: #0b0b0c; }
 .view-preview-custom1 { background: radial-gradient(circle at 20% 10%, #3a4fd6 0, rgba(58,79,214,0) 60%), radial-gradient(circle at 90% 90%, #8a3ad6 0, rgba(138,58,214,0) 55%), #0d1024; }
 .view-preview-custom1 i { background: rgba(255,255,255,.16); border: 1px solid rgba(255,255,255,.28); border-radius: 8px; }
 .view-preview-custom1 i:last-child { border-radius: 999px; }
+
+/* ── DARKMODE WIPE (lib/transitions.js → themeWipe) ───────────────
+   While the theme wipe runs, the "after" snapshot sits on top of the
+   "before" one with normal blending (the UA default, plus-lighter,
+   would brighten where they overlap) and its clip-path circle is
+   animated from script. The section change transition is unaffected:
+   it names only .main (html.vt) and never sets .theme-wipe. */
+html.theme-wipe::view-transition-old(root),
+html.theme-wipe::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+html.theme-wipe::view-transition-new(root) { z-index: 2; }
+html.theme-wipe::view-transition-old(root) { z-index: 1; }

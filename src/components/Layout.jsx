@@ -12,6 +12,7 @@ import EditTransactionModal from './EditTransactionModal'
 import Spotlight from './Spotlight'
 import QuickActions from './QuickActions'
 import CapsuleNav from './CapsuleNav'
+import { themeWipe, centreOf } from '../lib/transitions'
 import Onboarding, { isOnboarded } from './Onboarding'
 import '../styles/global.css'
 
@@ -60,7 +61,16 @@ export default function Layout() {
   // Follow the system until the user picks a side explicitly.
   useSystemThemeSync(setDark)
 
-  const toggleTheme = () => { haptic('select'); setDark(applyTheme(dark ? 'light' : 'dark')) }
+  // With Vista personalizada 1 the new theme spreads from where the
+  // switch was tapped (themeWipe, lib/transitions.js); otherwise it
+  // changes instantly as before. From the search (no pointer) it starts
+  // at the switch, or mid-screen if the menu is closed.
+  const themeSwitchRef = useRef(null)
+  const toggleTheme = (e) => {
+    haptic('select')
+    const origin = e && e.clientX ? { x: e.clientX, y: e.clientY } : centreOf(themeSwitchRef.current?.offsetParent ? themeSwitchRef.current : null)
+    themeWipe(() => setDark(applyTheme(dark ? 'light' : 'dark')), origin)
+  }
 
   // ⌘K / Ctrl+K opens the search from anywhere.
   useEffect(() => {
@@ -240,7 +250,7 @@ export default function Layout() {
             <i className="fa fa-moon" />
             Modo oscuro
           </span>
-          <div className={`switch ${dark ? 'on' : ''}`} role="switch" aria-checked={dark}>
+          <div ref={themeSwitchRef} className={`switch ${dark ? 'on' : ''}`} role="switch" aria-checked={dark}>
             <div className="switch-knob" />
           </div>
         </div>
