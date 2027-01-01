@@ -7,7 +7,7 @@ import PushSettingsCard from '../components/PushSettingsCard'
 import IconPicker from '../components/IconPicker'
 import { buildBackup, downloadBackup } from '../lib/backup'
 import { confirmDialog } from '../lib/dialog'
-import { haptic, TEXT_SIZES, getTextSize, applyTextSize, ACCENTS, getAccent, applyAccent, getOled, applyOled, SKINS, getSkin, applySkin } from '../lib/ui'
+import { haptic, TEXT_SIZES, getTextSize, applyTextSize, ACCENTS, getAccent, applyAccent, getOled, applyOled, SKINS, getSkin, applySkin, VIEWS, getView, applyView } from '../lib/ui'
 
 export default function Settings() {
   const { profile, setProfile, categories, fixedExpenses, partnerSummary, refresh, transactions, houseGoal, savingGoals, pctHistory, shared } = useApp()
@@ -30,6 +30,8 @@ export default function Settings() {
   const [oled, setOled] = useState(getOled)
   const [skin, setSkin] = useState(getSkin)
   const pickSkin = (id) => { haptic('select'); applySkin(id); setSkin(id) }
+  const [view, setView] = useState(getView)
+  const pickView = (id) => { haptic('select'); applyView(id); setView(id) }
   const toggleOled = () => { haptic('select'); applyOled(!oled); setOled(!oled) }
   const [savingProfile, setSavingProfile] = useState(false)
 
@@ -301,6 +303,19 @@ export default function Settings() {
           ))}
         </div>
         <p className="text-xs text-muted mt-2 mb-3">Cambia el aspecto de toda la app. Solo en este dispositivo.</p>
+
+        <label className="text-sm font-medium" style={{ display: 'block' }} id="view-label">Vista del Resumen</label>
+        <div className="skin-row mt-2" role="radiogroup" aria-labelledby="view-label">
+          {VIEWS.map(v => (
+            <button key={v.id} type="button" role="radio" aria-checked={view === v.id}
+              className={`skin-option ${view === v.id ? 'on' : ''}`} onClick={() => pickView(v.id)}>
+              <span className={`skin-preview view-preview-${v.id}`} aria-hidden="true"><i /><i /><i /></span>
+              <span className="skin-name">{v.label}</span>
+              {view === v.id && <i className="fa fa-circle-check skin-check" aria-hidden="true" />}
+            </button>
+          ))}
+        </div>
+        <p className="text-xs text-muted mt-2 mb-3">La vista personalizada cambia el Resumen y la barra inferior. Tus datos son los mismos.</p>
 
         <label className="text-sm font-medium" style={{ display: 'block' }} id="textsize-label">Tamaño del texto</label>
         <div className="tabs mt-2" role="radiogroup" aria-labelledby="textsize-label">

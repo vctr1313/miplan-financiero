@@ -1,0 +1,68 @@
+/* ── VISTA PERSONALIZADA 1 (src/pages/VistaPersonalizada1.jsx) ─────
+   Only loaded rules under .vp1 / data-view / data-surface apply, so
+   the classic Resumen is untouched. */
+
+/* 1 · Jerarquía: three text sizes only -- 44 hero, 17 values, 13 labels. */
+.vp1 {
+  --vp-text: #f5f5f7;
+  --vp-muted: rgba(235,235,245,.74);
+  --vp-amber: #ffd27a;
+  --vp-red: #ffa3a3;
+  color: var(--vp-text);
+  display: flex; flex-direction: column; gap: 28px;
+  padding-bottom: calc(24px + env(safe-area-inset-bottom));
+}
+.vp1 p, .vp1 dl, .vp1 dd, .vp1 h2 { margin: 0; }
+.vp1-label { font-size: 13px; font-weight: 500; line-height: 1.35; color: var(--vp-muted); letter-spacing: 0; }
+.vp1-val { font-size: 17px; font-weight: 600; line-height: 1.3; color: var(--vp-text); font-variant-numeric: tabular-nums; }
+.vp1-hero-num {
+  font-size: 44px; font-weight: 700; line-height: 1.05; letter-spacing: -.02em;
+  font-variant-numeric: tabular-nums; color: var(--vp-text);
+}
+.vp1-hero-num.neg { color: var(--vp-red); }
+.vp1-section-title { margin-bottom: 12px; padding: 0 4px; }
+
+.vp1-hero { display: flex; flex-direction: column; gap: 10px; padding: 24px; }
+.vp1-secondary {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px;
+  margin-top: 14px; padding-top: 16px; border-top: 1px solid rgba(255,255,255,.12);
+}
+.vp1-secondary > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+
+/* 2 · Liquid Glass: fixed gradient behind translucent, blurred cards. */
+.vp1-bg {
+  position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background:
+    radial-gradient(120% 70% at 0% 0%, #2a3c9c 0, rgba(42,60,156,0) 58%),
+    radial-gradient(90% 60% at 100% 35%, #5c2b94 0, rgba(92,43,148,0) 58%),
+    radial-gradient(110% 70% at 20% 100%, #0e5a6e 0, rgba(14,90,110,0) 62%),
+    #0a0c19;
+}
+.vp1-card {
+  position: relative; overflow: hidden;
+  background: rgba(255,255,255,.08);
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
+  backdrop-filter: blur(20px) saturate(160%);
+  border: 1px solid rgba(255,255,255,.16);
+  border-radius: 24px;
+  box-shadow: 0 12px 32px rgba(0,0,0,.28), inset 0 1px 0 rgba(255,255,255,.22);
+  color: var(--vp-text);
+}
+/* The specular highlight: a thin bright sweep along the top edge. */
+.vp1-card::before {
+  content: ''; position: absolute; top: 0; left: 12%; right: 12%; height: 1px; pointer-events: none;
+  background: linear-gradient(90deg, rgba(255,255,255,0), rgba(255,255,255,.7), rgba(255,255,255,0));
+}
+.vp1-house {
+  display: flex; flex-direction: column; gap: 4px; align-items: flex-start;
+  padding: 20px 22px; text-align: left; font: inherit; cursor: pointer; width: 100%;
+}
+.vp1-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.vp1-pot { display: flex; flex-direction: column; gap: 4px; padding: 16px; min-height: 44px; }
+
+/* The surrounding chrome goes dark with the view. */
+html[data-surface="dark"] body { background: #0a0c19; }
+html[data-surface="dark"] .mobile-header {
+  --text: #f5f5f7; --muted: rgba(235,235,245,.74); --sep: rgba(255,255,255,.08);
+  --sidebar: rgba(10,12,25,.55); --fill: rgba(255,255,255,.1); --g700: rgba(235,235,245,.8);
+}
