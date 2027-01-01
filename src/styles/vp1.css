@@ -66,3 +66,67 @@ html[data-surface="dark"] .mobile-header {
   --text: #f5f5f7; --muted: rgba(235,235,245,.74); --sep: rgba(255,255,255,.08);
   --sidebar: rgba(10,12,25,.55); --fill: rgba(255,255,255,.1); --g700: rgba(235,235,245,.8);
 }
+
+/* 3 · Menú cápsula (src/components/CapsuleNav.jsx). Mobile only: on
+   desktop the sidebar navigates. The "+" (QuickActions) moves into the
+   capsule's free middle slot. */
+.capsule-nav { display: none; }
+@media (max-width: 768px) {
+  .capsule-nav {
+    --cap-bg: rgba(255,255,255,.58); --cap-edge: rgba(255,255,255,.7);
+    --cap-pill: rgba(255,255,255,.75); --cap-ink: #3a3a40; --cap-on: #0a63d6;
+    display: grid; grid-template-columns: repeat(5, minmax(0, 1fr));
+    position: fixed; z-index: 200;
+    left: 16px; right: 16px; bottom: calc(12px + env(safe-area-inset-bottom));
+    height: 64px; padding: 6px; box-sizing: border-box; border-radius: 32px;
+    background: var(--cap-bg);
+    -webkit-backdrop-filter: blur(20px) saturate(160%);
+    backdrop-filter: blur(20px) saturate(160%);
+    border: 1px solid var(--cap-edge);
+    box-shadow: 0 12px 32px rgba(0,0,0,.22), inset 0 1px 0 rgba(255,255,255,.45);
+    touch-action: none; user-select: none; -webkit-user-select: none;
+    overflow: hidden;
+  }
+  .capsule-nav::before {
+    content: ''; position: absolute; top: 0; left: 14%; right: 14%; height: 1px; pointer-events: none;
+    background: linear-gradient(90deg, rgba(255,255,255,0), rgba(255,255,255,.85), rgba(255,255,255,0));
+  }
+  [data-theme="dark"] .capsule-nav,
+  html[data-surface="dark"] .capsule-nav {
+    --cap-bg: rgba(22,24,40,.5); --cap-edge: rgba(255,255,255,.16);
+    --cap-pill: rgba(255,255,255,.16); --cap-ink: rgba(235,235,245,.78); --cap-on: #ffffff;
+  }
+  .capsule-indicator {
+    position: absolute; top: 6px; bottom: 6px; left: 6px;
+    width: calc((100% - 12px) / 5); border-radius: 26px;
+    background: var(--cap-pill);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.35);
+    transform: translateX(calc(var(--i) * 100%));
+    transition: transform .55s var(--spring), opacity .25s;
+  }
+  .capsule-indicator.off { opacity: 0; }
+  .capsule-item {
+    position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+    min-height: 44px; border: none; background: none; border-radius: 26px;
+    color: var(--cap-ink); font: inherit; font-size: 10px; font-weight: 600;
+    transition: color .25s, transform .2s var(--ease);
+  }
+  .capsule-item i { font-size: 18px; }
+  .capsule-item.active { color: var(--cap-on); }
+  .capsule-item:active { transform: scale(.98); }
+  .capsule-slot { display: block; }
+
+  html[data-view="custom1"] .qa-fab {
+    left: 50%; right: auto; margin-left: -26px;
+    width: 52px; height: 52px; font-size: 20px;
+    bottom: calc(18px + env(safe-area-inset-bottom));
+  }
+  html[data-view="custom1"] .qa-menu {
+    left: 50%; right: auto; transform: translateX(-50%);
+    justify-items: center; bottom: calc(92px + env(safe-area-inset-bottom));
+  }
+  html[data-view="custom1"] .main { padding-bottom: calc(100px + env(safe-area-inset-bottom)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .capsule-indicator, .capsule-item { transition: none; }
+}
