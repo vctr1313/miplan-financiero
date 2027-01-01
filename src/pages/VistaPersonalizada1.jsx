@@ -2,7 +2,9 @@ import React, { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useApp } from '../App'
 import CountUp from '../components/CountUp'
-import { fmt, getCurrentCycle, calcCycleStats, calcHouseProgress, catBudget, getPartnerContribution, calcPotBalance } from '../lib/finance'
+import HouseSummit from '../components/HouseSummit'
+import { fmt, getCurrentCycle, calcCycleStats, calcHouseProgress, catBudget, getPartnerContribution } from '../lib/finance'
+import { categoryRows, toneFor } from '../lib/vp1'
 
 // "Vista personalizada 1" -- a redesign of the Resumen, presentation
 // only: every figure comes from the same lib/finance functions the
@@ -20,23 +22,10 @@ import { fmt, getCurrentCycle, calcCycleStats, calcHouseProgress, catBudget, get
 //    with a fill that rises with what's been used); a new expense makes
 //    its pot pulse and its figures roll to the new amount; everything
 //    tappable presses in to 0.98.
-
-// What each spending category has this cycle. Pots carry money over,
-// so their limit is what was available when the cycle began (balance
-// + what's been spent since) and what's left is the balance itself --
-// the same reading as the classic Resumen's bars.
-export const categoryRows = ({ categories, stats, salary, cycles, transactions, pctHistory }) =>
-  categories.filter(c => c.type !== 'saving').map(c => {
-    const spent = stats.spendByCat[c.id] || 0
-    if (c.type === 'pot') {
-      const balance = calcPotBalance({ category: c, salary, cycles, transactions, pctHistory })
-      const limit = Math.max(0, balance + spent)
-      const pct = limit > 0 ? spent / limit * 100 : (balance < 0 ? 100 : 0)
-      return { c, spent, limit, left: balance, pct: balance < 0 ? Math.max(pct, 101) : pct }
-    }
-    const limit = catBudget(c, salary)
-    return { c, spent, limit, left: limit - spent, pct: limit > 0 ? spent / limit * 100 : (spent > 0 ? 101 : 0) }
-  })
+// 6. Hazlo mío: the house first -- saved so far and what's missing --,
+//    then the other pots in two columns, most used first; past 80 % of
+//    their limit they turn amber, past 100 % a soft red.
+// 7. La cima: the way to the house drawn as a climb (HouseSummit).
 
 const shortDate = (d) => d.toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })
 
@@ -110,6 +99,11 @@ export default function VistaPersonalizada1() {
   const houseSaved = house.totalSaved || 0
   const houseTarget = house.entryTarget || 0
   const houseLeft = Math.max(0, houseTarget - houseSaved)
+  const housePct = houseTarget > 0 ? Math.min(100, houseSaved / houseTarget * 100) : 0
+  const houseEta = house.yearsLeft != null
+    ? [house.yearsLeft > 0 ? `${house.yearsLeft} ${house.yearsLeft === 1 ? 'año' : 'años'}` : null, house.mos > 0 ? `${house.mos} ${house.mos === 1 ? 'mes' : 'meses'}` : null].filter(Boolean).join(' y ')
+    : null
+  const sorted = [...rows].sort((a, b) => b.pct - a.pct)
 
   const [open, setOpen] = useState(null)
   const pulsing = usePulses(rows)
@@ -120,7 +114,7 @@ export default function VistaPersonalizada1() {
 
       <section className="vp1-card vp1-hero" aria-labelledby="vp1-hero-label">
         <p className="vp1-label" id="vp1-hero-label">
-          {cycle ? `Te queda para gastar este mes · ${shortDate(cycle.start)} – ${shortDate(cycle.end)}` : 'Aún no hay nómina este mes'}
+          {cycle ? `Te queda para gastar este mes · desde el ${shortDate(cycle.start)}` : 'Aún no hay nómina este mes'}
         </p>
         <p className={`vp1-hero-num ${remaining < 0 ? 'neg' : ''}`}><CountUp value={remaining} /></p>
         <GrowBar pct={usedPct} />
@@ -132,31 +126,39 @@ export default function VistaPersonalizada1() {
       </section>
 
       <button type="button" className="vp1-card vp1-house vp1-press" onClick={() => navigate('/house')}>
-        <span className="vp1-label">Ahorro casa</span>
+        <span className="vp1-pot-head">
+          <span className="vp1-label">Ahorro casa</span>
+          {houseTarget > 0 && <span className="vp1-label">{Math.round(housePct)} %</span>}
+        </span>
         <span className="vp1-val"><CountUp value={houseSaved} /> acumulado</span>
-        <span className="vp1-label">{houseTarget > 0 ? `Faltan ${fmt(houseLeft)} de ${fmt(houseTarget)}` : 'Configura tu objetivo en Mi Casa'}</span>
+        <span className="vp1-label">
+          {houseTarget > 0
+            ? (houseLeft > 0 ? `Faltan ${fmt(houseLeft)} para la entrada de ${fmt(houseTarget)}${houseEta ? ` · ≈ ${houseEta}` : ''}` : '¡Entrada conseguida!')
+            : 'Configura tu objetivo en Mi Casa'}
+        </span>
+        <HouseSummit pct={housePct} />
       </button>
 
       <section aria-labelledby="vp1-pots-title">
         <h2 className="vp1-val vp1-section-title" id="vp1-pots-title">Tus botes</h2>
         <div className="vp1-grid">
-          {rows.map(r => {
+          {sorted.map(r => {
             const isOpen = open === r.c.id
             const used = Math.round(r.pct)
             return (
               <button key={r.c.id} type="button" aria-expanded={isOpen}
-                className={`vp1-card vp1-pot vp1-press ${isOpen ? 'open' : ''} ${pulsing[r.c.id] ? 'pulse' : ''}`}
+                className={`vp1-card vp1-pot vp1-press ${toneFor(r.pct)} ${isOpen ? 'open' : ''} ${pulsing[r.c.id] ? 'pulse' : ''}`}
                 onClick={() => setOpen(isOpen ? null : r.c.id)}>
                 <span className="vp1-pot-head">
                   <span className="vp1-label">{r.c.icon} {r.c.name}</span>
                   <span className="vp1-label">{used} %</span>
                 </span>
                 <CountUp className="vp1-val" value={r.left} />
-                <GrowBar pct={r.pct} />
+                <GrowBar pct={r.pct} tone={toneFor(r.pct)} />
                 {isOpen && (
                   <span className="vp1-pot-detail">
                     <span className="vp1-tank" aria-hidden="true">
-                      <span className="vp1-tank-fill" style={{ height: `${Math.min(100, Math.max(0, r.pct))}%` }} />
+                      <span className={`vp1-tank-fill ${toneFor(r.pct)}`} style={{ height: `${Math.min(100, Math.max(0, r.pct))}%` }} />
                     </span>
                     <span className="vp1-pot-figures">
                       <span><span className="vp1-label">Gastado</span><CountUp className="vp1-val" value={r.spent} /></span>

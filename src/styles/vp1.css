@@ -167,3 +167,20 @@ html[data-surface="dark"] .mobile-header {
   .vp1-bar-fill, .vp1-tank-fill, .vp1-press { transition: none; }
   .vp1-tank-fill, .vp1-pot.pulse { animation: none; }
 }
+
+/* 6 · Hazlo mío: amber past 80 %, soft red past the limit -- tinted, not alarming. */
+.vp1-pot.warn { background: rgba(255,196,84,.12); border-color: rgba(255,210,122,.34); }
+.vp1-pot.over { background: rgba(255,120,120,.12); border-color: rgba(255,163,163,.34); }
+.vp1-pot.warn .vp1-pot-head .vp1-label:last-child { color: var(--vp-amber); }
+.vp1-pot.over .vp1-pot-head .vp1-label:last-child { color: var(--vp-red); }
+.vp1-bar-fill.warn { background: #ffd27a; }
+.vp1-bar-fill.over { background: #ff9b9b; }
+.vp1-tank-fill.warn { background: linear-gradient(180deg, #ffe2a6, #ffc04d); }
+.vp1-tank-fill.over { background: linear-gradient(180deg, #ffc2c2, #ff8a8a); }
+.vp1-house { gap: 6px; padding: 22px; }
+.vp1-house .vp1-pot-head { width: 100%; }
+
+/* 7 · La cima */
+.vp1-summit { display: block; width: 100%; height: auto; margin-top: 8px; }
+.vp1-pot-head > .vp1-label:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vp1-pot-head > .vp1-label:last-child { flex: none; }
