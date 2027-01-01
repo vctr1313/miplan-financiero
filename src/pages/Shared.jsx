@@ -7,6 +7,8 @@ import AnimatedNumber from '../components/AnimatedNumber'
 import EmptyState from '../components/EmptyState'
 import AddTransactionModal from '../components/AddTransactionModal'
 import { burstConfetti } from '../lib/confetti'
+import { useView } from '../lib/ui'
+import AvatarFan from '../components/AvatarFan'
 
 const dateFmt = { day: 'numeric', month: 'short' }
 
@@ -17,6 +19,7 @@ export default function Shared() {
   const { open, owedToMe, owedByMe, net } = sharedBalance(shared.expenses, me)
   const [showSettle, setShowSettle] = useState(false)
   const [showAdd, setShowAdd] = useState(false)
+  const custom = useView() === 'custom1'
 
   if (!profile?.partner_id) {
     return (
@@ -67,9 +70,18 @@ export default function Shared() {
             text={`Al añadir un gasto, activa "Compartido con ${partnerName}" y aparecerá aquí.`} />
         ) : open.map(s => {
           const mine = s.payer_id === me
+          // Each one's part of this expense, for the fan-out chips.
+          const meChip = { key: 'me', label: 'Tú', tone: 'me', text: `Tu parte ${fmt(mine ? s.total - s.debtor_share : s.debtor_share)}` }
+          const themChip = { key: 'them', label: partnerName.charAt(0).toUpperCase(), tone: 'them', text: `${partnerName} ${fmt(mine ? s.debtor_share : s.total - s.debtor_share)}` }
           return (
             <div key={s.id} className="shared-row">
-              <span className={`shared-who ${mine ? 'me' : 'them'}`}>{mine ? 'Tú' : partnerName.charAt(0).toUpperCase()}</span>
+              {custom ? (
+                // 5 · Who paid on top; tap to fan out each one's part.
+                <AvatarFan label={`Ver la parte de cada uno de ${s.description}`}
+                  people={mine ? [meChip, themChip] : [themChip, meChip]} />
+              ) : (
+                <span className={`shared-who ${mine ? 'me' : 'them'}`}>{mine ? 'Tú' : partnerName.charAt(0).toUpperCase()}</span>
+              )}
               <div className="shared-info">
                 <div className="shared-desc">{s.description}</div>
                 <div className="shared-meta">

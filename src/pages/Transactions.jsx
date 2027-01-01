@@ -10,6 +10,8 @@ import EmptyState from '../components/EmptyState'
 import MonthCalendar from '../components/MonthCalendar'
 import { toLocalISODate } from '../lib/finance'
 import { useMediaQuery } from '../lib/ui'
+import { updateTransaction } from '../lib/supabase'
+import { toast } from '../lib/dialog'
 
 const PAGE_SIZE = 15
 
@@ -44,7 +46,7 @@ function exportCSV(transactions) {
 }
 
 export default function Transactions() {
-  const { transactions, categories, profile, fixedExpenses } = useApp()
+  const { transactions, categories, profile, fixedExpenses, refresh } = useApp()
   const [showAddModal, setShowAddModal] = useState(false)
   const [showImport, setShowImport] = useState(false)
   const [editingTx, setEditingTx] = useState(null)
@@ -97,6 +99,20 @@ export default function Transactions() {
   const splitInfo = useMemo(() => splitGroups(transactions), [transactions])
 
   const handleDelete = useDeleteMovement()
+  // 7 · Right swipe on a row awaiting review. With a category it's
+  // marked as reviewed (needs_review off, same update the editor does);
+  // without one there's nothing to confirm yet, so the editor opens to
+  // pick it (saving there clears the flag).
+  const handleReview = async (t) => {
+    if (!t.category_id) { setEditingTx(t); return }
+    try {
+      await updateTransaction(t.id, { needs_review: false })
+      toast({ text: 'Marcado como revisado', icon: 'check' })
+      refresh()
+    } catch (err) {
+      toast({ text: err.message, tone: 'danger' })
+    }
+  }
 
 
   const visible = filtered.slice(0, visibleCount)
@@ -205,6 +221,7 @@ export default function Transactions() {
                 key={t.id} tx={t}
                 onDelete={() => handleDelete(t.id)}
                 onEdit={() => setEditingTx(t)}
+                onReview={() => handleReview(t)}
                 onSelect={wide ? () => setEditingTx(t) : undefined}
                 selected={wide && editingTx?.id === t.id}
                 showUser={uniqueUsers.length > 1}

@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { subscribeDialogs, answerDialog, actToast, flushToasts } from '../lib/dialog'
-import { haptic } from '../lib/ui'
+import { haptic, useView } from '../lib/ui'
+import ToastDeck from './ToastDeck'
 
 // Renders the dialogs and toasts queued through lib/dialog.js. Mounted
 // once, at the root of the app.
@@ -21,13 +22,16 @@ export default function DialogHost() {
   }, [])
 
   const dialog = dialogs[0]
+  // 6 · With Vista personalizada 1 the toasts stack as a swipeable deck.
+  const custom = useView() === 'custom1'
   return (
     <>
       {dialog && <AlertDialog key={dialog.id} dialog={dialog} />}
+      {custom ? <ToastDeck toasts={toasts} /> : (
       <div className="toast-stack" aria-live="polite">
         {toasts.map(t => (
           <div key={t.id} className={`toast toast-${t.tone}`} role="status">
-            {t.icon && <i className={`fa ${t.icon} toast-icon`} />}
+            {t.icon && <i className={`fa ${t.icon === 'check' ? 'fa-check' : t.icon} toast-icon`} />}
             <span className="toast-text">{t.text}</span>
             {t.actionText && (
               <button type="button" className="toast-action" onClick={() => { haptic('light'); actToast(t.id) }}>
@@ -38,6 +42,7 @@ export default function DialogHost() {
           </div>
         ))}
       </div>
+      )}
     </>
   )
 }

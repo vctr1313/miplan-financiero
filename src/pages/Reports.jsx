@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react'
+import DecodeText from '../components/DecodeText'
 import { parseISO, isAfter, isBefore } from 'date-fns'
 import { useApp } from '../App'
 import Donut from '../components/Donut'
@@ -124,7 +125,8 @@ export default function Reports() {
           {current && (
             <div className="period-nav">
               <button className="btn btn-ghost btn-icon" onClick={prev} disabled={!canPrev} aria-label="Anterior"><i className="fa fa-chevron-left" /></button>
-              <span>{current.label}{current.open ? ' · en curso' : ''}</span>
+              {/* 3 · The period title decodes into the new one on prev/next. */}
+              <span><DecodeText text={`${current.label}${current.open ? ' · en curso' : ''}`} /></span>
               <button className="btn btn-ghost btn-icon" onClick={next} disabled={!canNext} aria-label="Siguiente"><i className="fa fa-chevron-right" /></button>
             </div>
           )}
